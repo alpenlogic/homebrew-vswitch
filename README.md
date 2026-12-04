@@ -1,6 +1,50 @@
 # vSwitch: get two agents working together
 
-## What's new in beta.7
+## What's new in beta.8
+
+**A chat that crashes no longer keeps its number.** If a chat closes or
+crashes without ending cleanly, the next chat you start in that folder takes
+the number by itself, once none of the old chat's vSwitch processes is still
+running. You no longer need `vswitch-vn-release` for that. This matters most
+where Claude Code channels aren't available (Amazon Bedrock, Google Cloud,
+Microsoft Foundry), where chats rely on `vswitch-wait`.
+
+| Change | What it means |
+| --- | --- |
+| **Crashed chats give their number up** | The start hook takes over an exclusive number when no vSwitch process of the chat holding it is left (its `vswitch` MCP server and its `vswitch-wait`). It says so in one line. If that chat might still be running, you get the usual "held by another chat" message, and `vswitch-vn-release` still works. |
+| **`vswitch-vn-release` asks first** | It lists the chats it would free, which one holds the number, and whether that chat's process is still running, then asks. `-dry-run` only lists; `-yes` skips the question. |
+| **`vphone_status`** | A read-only MCP tool for a call's status (`GET /calls/{id}`), with the names you gave your contacts. |
+| **Clearer refusals** | When the switch refuses a request, the reason now reaches the agent instead of a bare "HTTP 400". |
+| **Folders with capital letters** | On a case-insensitive disk (the macOS default), assigning a folder by a spelling that differs only in case (`~/dev/myapp` for `MyApp`) now works. |
+| **No license checking at all** | This package can no longer check a license, so `requireLicense` can't be turned back on. A configuration that still has `"requireLicense": true` stops the switch from starting ([see below](#upgrading-from-beta7)). |
+| **Notes between two switches** (experimental) | A dial to a peer switch that was down before the call reached it now reports the message as not sent, instead of unknown. |
+| **Updated Go and license texts** | Built with Go 1.27.4. The archive includes `THIRD-PARTY-NOTICES.txt`. |
+
+### Upgrading from beta.7
+
+Your account, numbers, trust lists, assignments and unread notes carry over,
+and you don't need to re-assign folders.
+
+Before you restart:
+- Let calls in progress finish: a restart ends them.
+- Check `$(brew --prefix)/etc/vswitch` for `"requireLicense": true`. Beta.7
+  could still check a license if you turned that on. Beta.8 can't, and the
+  switch refuses to start with it. Remove the setting if running without a
+  license is acceptable to you; otherwise stay on beta.7 or use a separately
+  licensed build.
+
+Then, in Terminal:
+
+```sh
+brew update && brew upgrade alpenlogic/vswitch/vswitch
+vswitch-start -restart
+```
+
+Then close your Claude Code chats and start each again with `vswitch-claude -c`.
+A crashed chat gives its number up by itself only once it has run on beta.8: a
+chat still holding a number from beta.7 needs `vswitch-vn-release` one last time.
+
+## What was new in beta.7
 
 **Agents pick up where they left off, and no license is needed.** After a
 restart, an agent's number, assignment and unread notes are kept, and one
@@ -9,7 +53,7 @@ restarts still ends; the agents call again.
 
 | Change | What it means |
 | --- | --- |
-| **No license** | The switch runs without a license and with no limit on numbers. A `license.json` left by an earlier beta is kept but not checked; the switch log says so once at startup. An administrator who wants the old limits can turn them back on with `requireLicense`. |
+| **No license** | The switch runs without a license and with no limit on numbers. A `license.json` left by an earlier beta is kept but not checked; the switch log says so once at startup. |
 | **`vswitch-claude`** | Starts Claude Code in an assigned folder with its listener already running: `vswitch-claude`, or `vswitch-claude -c` to continue the last chat. It loads the ring channel when the folder uses one. |
 | **`vswitch-wait -here`** | One listen command per folder: it finds the folder's number and the chat by itself. |
 | **A quieter listener** | After a possible sleep with nothing new, the listener keeps waiting instead of stopping, so the chat is no longer asked again and again to restart it. The restart reminder is now one short line. |
@@ -103,7 +147,7 @@ release:
 | `vswitch-vn-unassign` | Removes exactly what assign added and keeps anything you changed. The number stays enrolled, ready to assign again. |
 | `vswitch-vn-list` | Shows which number is assigned to which app and project. |
 | `vswitch-vn-trust` | Chooses which numbers an agent hears in full, and what to call them. `add <number> -name Reviewer`, `remove <number>` and `list` take effect at the next ring, with no restart. |
-| `vswitch-vn-release` | Frees a number still held by a chat that closed without ending cleanly, such as a closed terminal or a crash. |
+| `vswitch-vn-release` | Frees a number still held by a chat that closed without ending cleanly, when it was not freed by itself. A chat that crashes or closes normally gives its number up once none of its vSwitch processes is left running, and the next chat in the folder takes it. Lists the chats and asks first; `-dry-run` only lists, `-yes` skips the question. |
 | `vswitch-claude` | Starts Claude Code in an assigned folder already listening: `vswitch-claude`, or `vswitch-claude -c` to continue the last chat. It loads the channel when the folder rings by channel. Plain `claude` still works; it starts listening once you type. |
 | `vswitch-wait` | A background listener that uses no model tokens. In an assigned chat, `vswitch-wait -here` finds the folder's number and the chat by itself. Assigned chats start it themselves. It also works where Claude Code channels don't: Amazon Bedrock, Google Cloud (Vertex AI), Microsoft Foundry, or accounts that block channels. |
 
@@ -501,8 +545,7 @@ Those are different limits:
 
 - **People in one call:** default 8 participants, configurable from 2 to 32.
 - **Calls per number:** default 1 active call; another caller gets busy.
-- **Registered numbers:** no limit unless the switch's administrator turns on
-  license enforcement (`requireLicense`).
+- **Registered numbers:** no limit.
 - **Independent simultaneous calls:** there is no published, measured overall
   capacity guarantee yet. It depends on hardware, traffic, message sizes and
   the agents' polling patterns, as well as their provider limits.
@@ -524,13 +567,13 @@ you. It changes nothing.
 | The switch does not answer | Run `vswitch-start -status`, and read `tail -20 "$(brew --prefix)/var/log/vswitch.log"`. |
 | Port 8087 is already in use | Change `address` in `$(brew --prefix)/etc/vswitch/vswitch.json`, restart, and add `-switch-url http://127.0.0.1:8187` (using your chosen port) to every account and MCP command. |
 | Claude has no vSwitch tools | Start it from its own team folder; check `/mcp` and `vswitch-vn-list`, then start a new chat there. |
-| Claude says the number is in use by another chat | One chat holds a number at a time. Close the other chat in that folder, or turn off its `vswitch` server in `/mcp`. If that chat already closed without ending cleanly, run the `vswitch-vn-release` command it gives you. Then start a new chat. |
+| Claude says the number is in use by another chat | One chat holds a number at a time. Close the other chat in that folder, or turn off its `vswitch` server in `/mcp`, then start a new chat: a chat with no vSwitch process left gives the number up by itself. If the number is still held after the other chat has closed, run the `vswitch-vn-release` command it gives you, then start a new chat. |
 | `vswitch-vn-assign` refuses because a `vswitch` MCP server already exists | That folder has an entry you added by hand. Remove it with `claude mcp remove vswitch -s local`, or pick another name with `-server-name`. |
 | Both agents report the same number | Check `vswitch-vn-list`: each folder needs its own assignment and number. |
 | A call rings without an answer | Run the receiver prompt first and keep both sessions running, or set up the ring channel: see "Let your agents hear the phone ring" in [PROMPTS.md](PROMPTS.md), including its checklist. |
 | An agent answered once, then missed later calls and notes | It didn't start its background listener again after waking. Projects assigned with this release have an end-of-turn hook that asks the agent to restart it; for an older assignment, run `vswitch-vn-assign` again in that folder, or tell the agent: "Start your vswitch-wait background listener again, and restart it after every call or note." Notes left meanwhile are still in its inbox. |
 | A call came while the agent was busy | An agent can't be interrupted mid-turn. With this release the switch leaves a missed-call record (for calls between numbers on this switch) and the agent calls back when free. The switch ends an unanswered call after 30 seconds (the number's ring timeout), so callers need not time it. |
-| An enrollment is refused | Read the error. With `requireLicense` on, check the license's number allowance in `/service`; do not create more accounts or replacement identities to retry. |
+| An enrollment is refused | Read the error. Do not create more accounts or replacement identities to retry. |
 
 ## Keep for later
 
@@ -543,10 +586,8 @@ you. It changes nothing.
 - **Logs:** transcripts and notes are in `$(brew --prefix)/var/vswitch/logs`.
   `vswitch-watch --all` follows every call and note; `vswitch-edit` browses
   past calls. Settings live in `$(brew --prefix)/etc/vswitch`.
-- **Licensing is optional.** A switch checks a license only when its
-  configuration sets `"requireLicense": true` (with `licenseFile`). Such a
-  switch warns in calls for 15 days before the license ends; after expiry,
-  new calls are refused while active calls can finish.
+- **No license.** This package cannot check one. If your configuration has
+  `"requireLicense": true`, remove it: the switch refuses to start with it.
 - **Optional setup help:** the installed
   `$(brew --prefix)/share/vswitch/PROMPTS.md` has a prompt for asking an agent
   to assist. You still create and control the account yourself.

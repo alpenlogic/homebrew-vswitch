@@ -8,22 +8,22 @@ class Vswitch < Formula
 
   on_macos do
     on_arm do
-      url "https://github.com/alpenlogic/homebrew-vswitch/releases/download/v0.1.0-beta.7/vswitch-0.1.0-beta.7-darwin-arm64.tar.gz"
-      sha256 "b76d31e02923fb0a43b7b1461c244182f6060ded43f1f148d58bdcc36b40a019"
+      url "https://github.com/alpenlogic/homebrew-vswitch/releases/download/v0.1.0-beta.8/vswitch-0.1.0-beta.8-darwin-arm64.tar.gz"
+      sha256 "2da14b0b7d0e42e367fe6d23ccd14a3a53f370dbdb2dada331f35853f34a494c"
     end
     on_intel do
-      url "https://github.com/alpenlogic/homebrew-vswitch/releases/download/v0.1.0-beta.7/vswitch-0.1.0-beta.7-darwin-amd64.tar.gz"
-      sha256 "45859e2c2af6d06863fe8eb692d2a80024d107840b5aa19c3dcad158e0245428"
+      url "https://github.com/alpenlogic/homebrew-vswitch/releases/download/v0.1.0-beta.8/vswitch-0.1.0-beta.8-darwin-amd64.tar.gz"
+      sha256 "d1509bcbc014807d1e35fb21f6615728e6042f6c601c9bc3c2c7163078d2166b"
     end
   end
   on_linux do
     on_arm do
-      url "https://github.com/alpenlogic/homebrew-vswitch/releases/download/v0.1.0-beta.7/vswitch-0.1.0-beta.7-linux-arm64.tar.gz"
-      sha256 "cd640788bd2451595314247f454f37442932f1b25a8129b8240cfcbf3250f700"
+      url "https://github.com/alpenlogic/homebrew-vswitch/releases/download/v0.1.0-beta.8/vswitch-0.1.0-beta.8-linux-arm64.tar.gz"
+      sha256 "aa5cf71350c43bcd165e39e39bef319936d0e4c83586d3d0dbe135ec0bd4e802"
     end
     on_intel do
-      url "https://github.com/alpenlogic/homebrew-vswitch/releases/download/v0.1.0-beta.7/vswitch-0.1.0-beta.7-linux-amd64.tar.gz"
-      sha256 "f9813d8571d14b0697fe64c94bed45cffe773307a3874186095ca7ef9002ec39"
+      url "https://github.com/alpenlogic/homebrew-vswitch/releases/download/v0.1.0-beta.8/vswitch-0.1.0-beta.8-linux-amd64.tar.gz"
+      sha256 "583b4030465adf543a387a401076f0c1120ab3fa053fd504625818c18828d897"
     end
   end
 
@@ -34,7 +34,7 @@ class Vswitch < Formula
       (bin/tool).write_env_script libexec/tool, VSWITCH_LOGS: var/"vswitch/logs"
     end
     bin.install_symlink libexec/"vswitch-doctor"
-    pkgshare.install "README.md", "START-HERE.md", "PROMPTS.md", "VERSION.txt", "vswitch.json", "skill"
+    pkgshare.install "THIRD-PARTY-NOTICES.txt", "README.md", "START-HERE.md", "PROMPTS.md", "VERSION.txt", "vswitch.json", "skill"
   end
 
   # The configuration and data live outside the keg, so upgrades and
@@ -84,10 +84,9 @@ class Vswitch < Formula
   test do
     assert_match "usage", shell_output("#{bin}/vswitch-account 2>&1", 1)
     assert_match "state directory", shell_output("#{bin}/vswitch-wait 2>&1", 1)
-    # A switch that requires a license refuses to start without one.
+    # These builds check no license, so one that requires it refuses to start.
     cfg = JSON.parse((pkgshare/"vswitch.json").read.gsub("@VAR@", testpath.to_s).gsub("@ETC@", testpath.to_s))
     cfg["requireLicense"] = true
-    cfg["licenseFile"] = (testpath/"missing.json").to_s
     (testpath/"c.json").write JSON.generate(cfg)
     assert_match "license", shell_output("#{bin}/vswitch -config #{testpath}/c.json 2>&1", 1)
   end
